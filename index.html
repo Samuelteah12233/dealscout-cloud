@@ -1241,34 +1241,14 @@
       }
     }
 
-    function normalizeForRowanGeocode(address) {
+  function normalizeForRowanGeocode(address) {
       const trimmed = String(address || '').trim();
       if (!trimmed) return '';
-      // If address already contains a 2-letter state code or ZIP, use as-is; otherwise append Rowan County, NC
+      // If address already contains a state code or 5-digit ZIP, keep it; otherwise anchor to Salisbury, NC
       if (/,\s*[A-Za-z]{2}\b/.test(trimmed) || /\b\d{5}\b/.test(trimmed)) {
         return trimmed;
       }
-      return `${trimmed}, Rowan County, NC`;
-    }
-
-    async function geocodeAddress(address) {
-      const query = normalizeForRowanGeocode(address);
-      const key = query.toLowerCase();
-      if (!key) return null;
-      if (geocodeCache[key]) return geocodeCache[key];
-
-      try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
-        const res = await fetch(url, { headers: { Accept: 'application/json' } });
-        const json = await res.json();
-        if (Array.isArray(json) && json.length > 0) {
-          const coords = { lat: Number(json[0].lat), lon: Number(json[0].lon) };
-          geocodeCache[key] = coords;
-          localStorage.setItem('dsc_geocode_cache_v1', JSON.stringify(geocodeCache));
-          return coords;
-        }
-      } catch (_e) {}
-      return null;
+      return `${trimmed}, Salisbury, NC`;
     }
 
     async function geocodeFilteredLeads() {
@@ -1282,6 +1262,7 @@
       mapStatus.textContent = `Plotting up to ${targets.length} filtered addresses on map...`;
 
       const bounds = [];
+      const markersById = new Map();
       let plotted = 0;
 
       for (let i = 0; i < targets.length; i++) {
@@ -1297,6 +1278,7 @@
             await new Promise((r) => setTimeout(r, 400));
           }
         }
+
         if (coords && !Number.isNaN(coords.lat) && !Number.isNaN(coords.lon)) {
           plotted++;
           bounds.push([coords.lat, coords.lon]);
@@ -1319,22 +1301,61 @@
             </div>
           `);
 
-          const rowEl = sidebar.querySelector(`[data-lead-id="${CSS.escape(String(lead.id))}"]`);
-          if (rowEl) {
-            rowEl.onclick = () => {
-              leafletMap.setView([coords.lat, coords.lon], 15);
-              marker.openPopup();
-            };
-          }
+          markersById.set(String(lead.id), { marker, coords });
         }
       }
 
+      if (sidebar) {
+        sidebar.querySelectorAll('[data-lead-id]').forEach((rowEl) => {
+          const leadId = rowEl.getAttribute('data-lead-id');
+          const leadObj = targets.find((l) => String(l.id) === String(leadId));
+          rowEl.onclick = async () => {
+            sidebar.querySelectorAll('.map-list-item.selected').forEach((el) => el.classList.remove('selected'));
+            rowEl.classList.add('selected');
+
+            const existing = markersById.get(String(leadId));
+            if (existing) {
+              leafletMap.setView([existing.coords.lat, existing.coords.lon], 14);
+              existing.marker.openPopup();
+              return;
+            }
+
+            if (leadObj) {
+              mapStatus.textContent = `Locating ${leadObj.address}...`;
+              const fresh = await geocodeAddress(leadObj.address);
+              if (fresh && !Number.isNaN(fresh.lat) && !Number.isNaN(fresh.lon)) {
+                const m = L.circleMarker([fresh.lat, fresh.lon], {
+                  radius: 8,
+                  fillColor: '#38bdf8',
+                  color: '#0c0d0f',
+                  weight: 2,
+                  opacity: 1,
+                  fillOpacity: 0.95
+                }).addTo(mapMarkersLayer);
+                m.bindPopup(`
+                  <div style="color:#0c0d0f; font-size:12px; min-width:160px;">
+                    <strong>${escapeHtml(leadObj.address)}</strong><br/>
+                    Stage: ${escapeHtml(leadObj.status || 'New')} • Score: ${Number(leadObj.motivation_score) || 0}<br/>
+                    MAO: ${escapeHtml(formatMoney(leadObj.max_offer))}
+                  </div>
+                `);
+                markersById.set(String(leadId), { marker: m, coords: fresh });
+                leafletMap.setView([fresh.lat, fresh.lon], 14);
+                m.openPopup();
+                mapStatus.textContent = `Centered on ${leadObj.address}.`;
+              } else {
+                mapStatus.textContent = `Could not pinpoint ${leadObj.address}.`;
+              }
+            }
+          };
+        });
+      }
+
       if (bounds.length > 0) {
-        leafletMap.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+        leafletMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
       }
       mapStatus.textContent = `Pinned ${plotted} of ${targets.length} filtered leads on map.`;
     }
-
     /* --- MOTIVATION, AUTH & LEAD CRUD --- */
     function computeMotivationScore(tags, notes) {
       let score = 20;
