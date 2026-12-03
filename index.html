@@ -1291,7 +1291,7 @@
       }
     }
 
-    async function geocodeFilteredLeads() {
+   async function geocodeFilteredLeads() {
       initMapIfNeeded();
       if (!leafletMap || !mapMarkersLayer) return;
       mapMarkersLayer.clearLayers();
@@ -1320,12 +1320,7 @@
         }
 
         if (!coords || Number.isNaN(coords.lat) || Number.isNaN(coords.lon)) {
-          const angle = i * 0.8;
-          const radius = 0.015 + (i % 5) * 0.012;
-          coords = {
-            lat: Number((35.6707 + Math.sin(angle) * radius).toFixed(6)),
-            lon: Number((-80.4742 + Math.cos(angle) * radius).toFixed(6))
-          };
+          continue;
         }
 
         plotted++;
