@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>DealScout Cloud Pro</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg: #0c0d0f;
@@ -18,6 +20,7 @@
       --warn: #f59e0b;
       --danger: #ef4444;
       --sky: #38bdf8;
+      --purple: #8b5cf6;
       --text: #f8fafc;
       --muted: #8e95a2;
       --border: #2a2f38;
@@ -31,7 +34,7 @@
       padding: 18px 16px calc(92px + env(safe-area-inset-bottom));
       background: var(--bg);
       color: var(--text);
-      max-width: 540px;
+      max-width: 680px;
       margin-inline: auto;
       min-height: 100dvh;
     }
@@ -42,6 +45,7 @@
       justify-content: space-between;
       align-items: center;
       margin-bottom: 16px;
+      gap: 10px;
     }
     .app-header h1 { font-size: 1.25rem; margin: 0; font-weight: 800; letter-spacing: -0.02em; }
     .sub { font-size: 0.76rem; color: var(--muted); }
@@ -53,6 +57,7 @@
       font-size: 0.78rem;
       color: var(--accent);
       font-weight: 700;
+      white-space: nowrap;
     }
 
     /* Standalone Login Screen */
@@ -61,6 +66,8 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
+      max-width: 500px;
+      margin-inline: auto;
     }
     .brand-pill {
       display: inline-flex;
@@ -84,15 +91,15 @@
       transform: translateX(-50%);
       bottom: 0;
       width: 100%;
-      max-width: 540px;
-      background: rgba(21, 23, 27, 0.94);
+      max-width: 680px;
+      background: rgba(21, 23, 27, 0.95);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       padding: 8px 6px calc(10px + env(safe-area-inset-bottom));
-      z-index: 50;
+      z-index: 900;
     }
     .nav-item {
       display: flex;
@@ -120,7 +127,15 @@
       padding: 16px;
       margin-bottom: 14px;
     }
-    h2 { margin: 0 0 8px; font-size: 1.06rem; font-weight: 700; }
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    h2 { margin: 0 0 6px; font-size: 1.06rem; font-weight: 700; }
     .section-title {
       font-size: 0.75rem;
       font-weight: 700;
@@ -137,6 +152,9 @@
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
       margin-bottom: 14px;
+    }
+    @media (min-width: 560px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); }
     }
     .stat-box {
       background: var(--card);
@@ -160,14 +178,18 @@
       margin-bottom: 10px;
     }
     input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+    .mini-select { width: auto; margin-bottom: 0; padding: 6px 10px; font-size: 0.78rem; border-radius: 999px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 480px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
 
     /* Buttons */
     button.primary-btn {
       width: 100%;
-      padding: 13px 16px;
-      font-size: 0.95rem;
+      padding: 12px 16px;
+      font-size: 0.92rem;
       font-weight: 800;
       color: #0c0d0f;
       background: var(--accent);
@@ -180,7 +202,7 @@
 
     .secondary-btn {
       flex: 1;
-      padding: 11px 14px;
+      padding: 10px 14px;
       background: var(--card-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -189,6 +211,7 @@
       font-size: 0.84rem;
       cursor: pointer;
     }
+    .secondary-btn:hover { border-color: var(--accent); }
     .logout-pill-btn {
       width: 100%;
       padding: 13px;
@@ -201,7 +224,53 @@
       cursor: pointer;
       margin-top: 8px;
     }
-    .actions-row { display: flex; gap: 10px; margin-bottom: 12px; }
+    .actions-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+
+    /* Concentric Circle Chart (Reference 1 Style) */
+    .ring-chart-wrap {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+    @media (min-width: 540px) {
+      .ring-chart-wrap { grid-template-columns: 220px 1fr; }
+    }
+    .ring-svg-box {
+      position: relative;
+      width: 210px;
+      height: 210px;
+      margin: 0 auto;
+    }
+    .ring-center-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+    }
+    .ring-center-num { font-size: 1.35rem; font-weight: 800; color: var(--text); line-height: 1.1; }
+    .ring-center-sub { font-size: 0.7rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .ring-legend { display: flex; flex-direction: column; gap: 8px; }
+    .ring-legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .ring-legend-row:hover { border-color: var(--accent); }
+    .ring-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .ring-legend-left { display: flex; align-items: center; gap: 9px; font-size: 0.84rem; font-weight: 600; }
+    .ring-legend-right { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; font-weight: 700; }
+    .ring-pct { color: var(--muted); font-weight: 600; font-size: 0.76rem; }
 
     /* Tags & Stage Pills */
     .tags { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 12px; }
@@ -244,6 +313,72 @@
       color: #0c0d0f;
       border-color: var(--accent);
     }
+
+    /* CSV Dropzone & Preview */
+    .csv-box {
+      border: 1px dashed var(--border);
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .preview-table-wrap {
+      max-height: 190px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      background: var(--surface);
+    }
+    table.preview-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+    }
+    table.preview-tbl th, table.preview-tbl td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.preview-tbl th { color: var(--accent); background: var(--card); position: sticky; top: 0; }
+
+    /* Split Map + List Layout (Reference 2 Style) */
+    .map-split-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 580px) {
+      .map-split-layout { grid-template-columns: 245px 1fr; align-items: start; }
+    }
+    .map-sidebar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+    #leadsMap {
+      width: 100%;
+      height: 380px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      background: #12151a;
+      z-index: 1;
+    }
+    .map-list-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .map-list-item:hover, .map-list-item.selected { border-color: var(--accent); }
+    .map-list-addr { font-size: 0.82rem; font-weight: 700; }
+    .map-list-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
 
     /* Summary & Settings Rows */
     .summary-box {
@@ -303,7 +438,6 @@
       padding: 0;
       cursor: pointer;
     }
-    .mini-select { width: auto; margin-bottom: 0; padding: 5px 9px; font-size: 0.76rem; border-radius: 999px; }
     .del-btn { background: none; border: none; color: var(--danger); font-size: 0.78rem; font-weight: 700; cursor: pointer; padding: 0; }
     .status-text { font-size: 0.8rem; color: var(--muted); margin-top: 8px; min-height: 18px; }
     .avatar-circle {
@@ -330,7 +464,7 @@
     <div class="card">
       <div class="brand-pill">DealScout Cloud Pro</div>
       <h2 style="font-size:1.3rem;">Welcome back</h2>
-      <p class="lead-meta" style="margin-bottom:14px;">Sign in to access your wholesale pipeline, GPS field scout, and APR calculator.</p>
+      <p class="lead-meta" style="margin-bottom:14px;">Sign in to access your wholesale pipeline, CSV lead importer, map & ring analytics, and APR calculator.</p>
       <label for="emailInput">Email Address</label>
       <input type="email" id="emailInput" placeholder="you@example.com" autocomplete="email" />
       <label for="passwordInput">Password</label>
@@ -372,11 +506,38 @@
         </div>
       </div>
 
+      <!-- Concentric Circle Chart with Filter -->
+      <div class="card">
+        <div class="card-header-row">
+          <div>
+            <h2 style="margin-bottom:2px;">Pipeline Circle Breakdown</h2>
+            <div class="sub">Click any ring row to filter Pipeline</div>
+          </div>
+          <select id="circleMetricFilter" class="mini-select" onchange="renderCircleChart()">
+            <option value="stage">By Pipeline Stage</option>
+            <option value="motivation">By Motivation Tier</option>
+            <option value="tax">By Tax Balance Tier</option>
+          </select>
+        </div>
+
+        <div class="ring-chart-wrap">
+          <div class="ring-svg-box">
+            <svg id="circleChartSvg" viewBox="0 0 220 220" width="210" height="210"></svg>
+            <div class="ring-center-label">
+              <div class="ring-center-num" id="circleTotalNum">0</div>
+              <div class="ring-center-sub" id="circleTotalSub">Total Leads</div>
+            </div>
+          </div>
+          <div class="ring-legend" id="circleLegend"></div>
+        </div>
+      </div>
+
       <div class="card">
         <h2>Quick Actions</h2>
-        <p class="lead-meta">Capture distressed parcels or underwrite your next offer.</p>
+        <p class="lead-meta">Import a county CSV batch, scout distressed parcels, or run deal math.</p>
         <div class="actions-row" style="margin-bottom:0;">
-          <button class="primary-btn" onclick="navigateTo('/capture')">+ Drop Lead</button>
+          <button class="primary-btn" onclick="navigateTo('/capture')">+ Scout / Import CSV</button>
+          <button class="secondary-btn" onclick="navigateTo('/pipeline')">Map & Pipeline</button>
           <button class="secondary-btn" onclick="navigateTo('/calculator')">APR Calc</button>
         </div>
       </div>
@@ -387,8 +548,40 @@
       </div>
     </main>
 
-    <!-- TAB 2: SCOUT / DROP LEAD (#/capture) -->
+    <!-- TAB 2: SCOUT & CSV UPLOADER (#/capture) -->
     <main id="view-capture" class="route-view hidden">
+      <!-- CSV Batch Uploader -->
+      <div class="card">
+        <div class="section-title">CSV Batch Importer (Rowan Tax / Lead Lists)</div>
+        <div class="csv-box">
+          <label for="csvFileInput">Select .CSV File (Top 15–25 batch or full export)</label>
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" onchange="handleCSVFileSelected(event)" />
+          <div class="grid-2" style="margin-bottom:6px;">
+            <div>
+              <label for="csvImportLimit">Rows to Import</label>
+              <select id="csvImportLimit" class="mini-select" style="width:100%; border-radius:12px; padding:9px 11px;">
+                <option value="15">Top 15 Leads</option>
+                <option value="25" selected>Top 25 Leads</option>
+                <option value="50">Top 50 Leads</option>
+                <option value="ALL">All Rows in CSV</option>
+              </select>
+            </div>
+            <div>
+              <label for="csvDefaultStage">Starting Stage</label>
+              <select id="csvDefaultStage" class="mini-select" style="width:100%; border-radius:12px; padding:9px 11px;">
+                <option value="New" selected>New</option>
+                <option value="Skip Traced">Skip Traced</option>
+                <option value="Contacted">Contacted</option>
+              </select>
+            </div>
+          </div>
+          <div id="csvPreviewWrap" class="preview-table-wrap hidden"></div>
+          <button class="primary-btn" id="importCsvBtn" onclick="importParsedCSV()" disabled>Import CSV to DealScout</button>
+          <div id="csvStatus" class="status-text">Upload a CSV to preview and import leads.</div>
+        </div>
+      </div>
+
+      <!-- Manual / GPS Single Lead Capture -->
       <div class="card">
         <div class="section-title">Property & Distress Signals</div>
         <input type="text" id="manualAddress" placeholder="Street address (or leave blank for GPS)" />
@@ -428,7 +621,7 @@
       </div>
     </main>
 
-    <!-- TAB 3: PIPELINE (#/pipeline) -->
+    <!-- TAB 3: PIPELINE & ADDRESS MAP (#/pipeline) -->
     <main id="view-pipeline" class="route-view hidden">
       <div class="stage-pills" id="stagePills">
         <button class="pill-tab active" data-stage="ALL" onclick="selectStageFilter('ALL')">All</button>
@@ -440,7 +633,30 @@
         <button class="pill-tab" data-stage="Dead" onclick="selectStageFilter('Dead')">Dead</button>
       </div>
 
-      <input type="text" id="searchInput" placeholder="Search address, owner, or notes..." oninput="renderLeads()" />
+      <div class="grid-2" style="margin-bottom:4px;">
+        <input type="text" id="searchInput" placeholder="Search address, owner, or notes..." oninput="applyFiltersAndRender()" style="margin-bottom:0;" />
+        <select id="scoreFilter" class="mini-select" style="width:100%; border-radius:12px; padding:11px 13px;" onchange="applyFiltersAndRender()">
+          <option value="ALL">All Scores</option>
+          <option value="HOT">Hot Only (70+)</option>
+          <option value="WARM">Warm (45–69)</option>
+          <option value="COOL">Cool (&lt;45)</option>
+        </select>
+      </div>
+
+      <div class="actions-row" style="margin-top:10px; margin-bottom:10px;">
+        <button class="secondary-btn" id="toggleMapBtn" onclick="toggleMapSection()">Hide / Show Map</button>
+        <button class="secondary-btn" onclick="geocodeFilteredLeads()">Pin Filtered on Map</button>
+      </div>
+      <div id="mapStatus" class="status-text" style="margin-top:0; margin-bottom:8px;"></div>
+
+      <!-- Map + Filterable List View -->
+      <div id="mapSection" class="card" style="padding:12px;">
+        <div class="map-split-layout">
+          <div class="map-sidebar" id="mapSidebarList"></div>
+          <div id="leadsMap"></div>
+        </div>
+      </div>
+
       <div id="leadsList"></div>
     </main>
 
@@ -509,7 +725,7 @@
           <button class="secondary-btn" style="flex:none; padding:6px 14px;" onclick="fetchLeads()">Sync Now</button>
         </div>
         <div class="settings-row">
-          <span>Export All Leads</span>
+          <span>Export Filtered / All Leads</span>
           <button class="secondary-btn" style="flex:none; padding:6px 14px;" onclick="exportCSV()">Download CSV</button>
         </div>
         <div class="settings-row">
@@ -529,7 +745,7 @@
       </a>
       <a class="nav-item" href="#/capture" data-route="/capture">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.4 7 11.5 7.3 11.8a1 1 0 0 0 1.4 0C13 21.5 20 15.4 20 10a8 8 0 0 0-8-8z"/></svg>
-        <span>Scout</span>
+        <span>Scout/CSV</span>
       </a>
       <a class="nav-item" href="#/pipeline" data-route="/pipeline">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
@@ -552,16 +768,32 @@
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     let cachedLeads = [];
+    let filteredLeads = [];
     let currentUser = null;
     let activeStage = 'ALL';
+    let parsedCSVRows = [];
+    let leafletMap = null;
+    let mapMarkersLayer = null;
+    const geocodeCache = JSON.parse(localStorage.getItem('dsc_geocode_cache_v1') || '{}');
+
+    const STAGES = ['New', 'Skip Traced', 'Contacted', 'Offer Made', 'Under Contract', 'Dead'];
+    const RING_COLORS = ['#f59e0b', '#6366f1', '#06b6d4', '#94a3b8', '#10b981'];
 
     const ROUTE_META = {
-      '/dashboard': { title: 'Home', sub: 'Pipeline & Daily Command' },
-      '/capture': { title: 'Scout Lead', sub: 'GPS Pin & Quick Underwriting' },
-      '/pipeline': { title: 'Pipeline', sub: 'Segmented Seller Leads' },
+      '/dashboard': { title: 'Home', sub: 'Pipeline, Circle Chart & Daily Command' },
+      '/capture': { title: 'Scout & CSV Import', sub: 'Batch Upload, GPS Pin & Underwriting' },
+      '/pipeline': { title: 'Pipeline & Map', sub: 'Filterable Leads & Address Pins' },
       '/calculator': { title: 'APR & Deal Calc', sub: 'Financing & 70% Rule Math' },
       '/profile': { title: 'My Profile', sub: 'Account, Sync & Exports' }
     };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
     function navigateTo(route) {
       const normalized = route.startsWith('/') ? route : `/${route}`;
@@ -604,7 +836,13 @@
         item.classList.toggle('active', item.dataset.route === route);
       });
 
-      if (route === '/calculator') {
+      if (route === '/dashboard') {
+        renderCircleChart();
+      } else if (route === '/pipeline') {
+        initMapIfNeeded();
+        applyFiltersAndRender();
+        setTimeout(() => leafletMap && leafletMap.invalidateSize(), 120);
+      } else if (route === '/calculator') {
         runAPRCalculator();
         runDealCalculator();
       }
@@ -612,6 +850,7 @@
 
     window.addEventListener('hashchange', handleRoute);
 
+    /* --- 70% RULE & APR CALCULATORS --- */
     function calculateMAO() {
       const arv = Number(document.getElementById('arvInput').value) || 0;
       const repairs = Number(document.getElementById('repairsInput').value) || 0;
@@ -664,7 +903,7 @@
     }
 
     function loadLeadIntoCalculator(id) {
-      const lead = cachedLeads.find((l) => l.id === id);
+      const lead = cachedLeads.find((l) => String(l.id) === String(id));
       if (!lead) return;
       document.getElementById('calcAddress').value = lead.address || '';
       document.getElementById('calcArv').value = lead.estimated_arv || '';
@@ -683,29 +922,404 @@
       }
       const { arv, repairs, fee, mao } = runDealCalculator();
       const effApr = document.getElementById('aprEffective').textContent;
-      const { data, error } = await sb
-        .from('leads')
-        .insert([{
-          address,
-          tags: ['Underwritten'],
-          notes: `Calculator save — Repairs est: $${repairs.toLocaleString()}, Fee: $${fee.toLocaleString()}, Effective APR: ${effApr}`,
-          estimated_arv: arv || null,
-          max_offer: mao,
-          motivation_score: 50,
-          status: 'New'
-        }])
-        .select();
+      const payload = {
+        address,
+        tags: ['Underwritten'],
+        notes: `Calculator save — Repairs est: $${repairs.toLocaleString()}, Fee: $${fee.toLocaleString()}, Effective APR: ${effApr}`,
+        estimated_arv: arv || null,
+        max_offer: mao,
+        motivation_score: 50,
+        status: 'New'
+      };
+      if (currentUser?.id) payload.user_id = currentUser.id;
 
+      const { data, error } = await sb.from('leads').insert([payload]).select();
       if (error) {
         statusEl.textContent = `❌ ${error.message}`;
         return;
       }
       cachedLeads = [...(data || []), ...cachedLeads];
       updateDashboardStats();
-      renderLeads();
+      applyFiltersAndRender();
       statusEl.textContent = `✅ Saved ${address} to Pipeline.`;
     }
 
+    /* --- CONCENTRIC CIRCLE CHART (REFERENCE 1) --- */
+    function extractTaxDueFromNotes(lead) {
+      if (lead.tax_balance != null && !Number.isNaN(Number(lead.tax_balance))) return Number(lead.tax_balance);
+      const match = String(lead.notes || '').match(/Tax Due:\s*\$?([\d,]+(?:\.\d+)?)/i);
+      return match ? Number(match[1].replace(/,/g, '')) : 0;
+    }
+
+    function getCircleBuckets(metric) {
+      const total = Math.max(1, cachedLeads.length);
+      if (metric === 'motivation') {
+        const defs = [
+          { label: 'Hot (70+)', filterType: 'score', filterVal: 'HOT', count: 0 },
+          { label: 'Warm (45–69)', filterType: 'score', filterVal: 'WARM', count: 0 },
+          { label: 'Cool (<45)', filterType: 'score', filterVal: 'COOL', count: 0 }
+        ];
+        cachedLeads.forEach((l) => {
+          const s = Number(l.motivation_score) || 0;
+          if (s >= 70) defs[0].count++;
+          else if (s >= 45) defs[1].count++;
+          else defs[2].count++;
+        });
+        return defs.map((d, i) => ({
+          ...d,
+          color: RING_COLORS[i % RING_COLORS.length],
+          pct: Math.round((d.count / total) * 100)
+        }));
+      }
+
+      if (metric === 'tax') {
+        const defs = [
+          { label: 'High Tax ($2,500+)', filterType: 'ALL', filterVal: 'ALL', count: 0 },
+          { label: 'Mid Tax ($1,000–$2,499)', filterType: 'ALL', filterVal: 'ALL', count: 0 },
+          { label: 'Low / None (<$1,000)', filterType: 'ALL', filterVal: 'ALL', count: 0 }
+        ];
+        cachedLeads.forEach((l) => {
+          const bal = extractTaxDueFromNotes(l);
+          if (bal >= 2500) defs[0].count++;
+          else if (bal >= 1000) defs[1].count++;
+          else defs[2].count++;
+        });
+        return defs.map((d, i) => ({
+          ...d,
+          color: RING_COLORS[i % RING_COLORS.length],
+          pct: Math.round((d.count / total) * 100)
+        }));
+      }
+
+      // Default: Pipeline Stage (top 4 active stages)
+      const stageDefs = ['New', 'Skip Traced', 'Contacted', 'Offer Made'].map((st, i) => {
+        const count = cachedLeads.filter((l) => (l.status || 'New') === st).length;
+        return {
+          label: st,
+          count,
+          pct: Math.round((count / total) * 100),
+          color: RING_COLORS[i % RING_COLORS.length],
+          filterType: 'stage',
+          filterVal: st
+        };
+      });
+      return stageDefs;
+    }
+
+    function renderCircleChart() {
+      const metric = document.getElementById('circleMetricFilter')?.value || 'stage';
+      const buckets = getCircleBuckets(metric);
+      const svg = document.getElementById('circleChartSvg');
+      const legend = document.getElementById('circleLegend');
+      if (!svg || !legend) return;
+
+      document.getElementById('circleTotalNum').textContent = cachedLeads.length;
+      document.getElementById('circleTotalSub').textContent =
+        metric === 'motivation' ? 'Scored Leads' : metric === 'tax' ? 'Tax Tracked' : 'Total Leads';
+
+      const cx = 110, cy = 110;
+      const radii = [92, 75, 58, 41];
+      const strokeW = 11;
+
+      let svgHtml = '';
+      buckets.forEach((b, idx) => {
+        const r = radii[idx % radii.length];
+        const circ = 2 * Math.PI * r;
+        const frac = Math.min(1, Math.max(0.03, b.count / Math.max(1, cachedLeads.length)));
+        const arcLen = circ * frac;
+        svgHtml += `
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#242830" stroke-width="${strokeW}" />
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${b.color}" stroke-width="${strokeW}"
+            stroke-linecap="round"
+            stroke-dasharray="${arcLen.toFixed(1)} ${circ.toFixed(1)}"
+            transform="rotate(-90 ${cx} ${cy})" />
+        `;
+      });
+      svg.innerHTML = svgHtml;
+
+      legend.innerHTML = buckets.map((b) => `
+        <div class="ring-legend-row" onclick="applyCircleFilter('${escapeHtml(b.filterType)}', '${escapeHtml(b.filterVal)}')">
+          <div class="ring-legend-left">
+            <span class="ring-dot" style="background:${b.color};"></span>
+            <span>${escapeHtml(b.label)}</span>
+          </div>
+          <div class="ring-legend-right">
+            <span>${b.count}</span>
+            <span class="ring-pct">${b.pct}%</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function applyCircleFilter(filterType, filterVal) {
+      if (filterType === 'stage') {
+        activeStage = filterVal;
+        document.getElementById('scoreFilter').value = 'ALL';
+      } else if (filterType === 'score') {
+        activeStage = 'ALL';
+        document.getElementById('scoreFilter').value = filterVal;
+      } else {
+        activeStage = 'ALL';
+        document.getElementById('scoreFilter').value = 'ALL';
+      }
+      syncStagePillUI();
+      navigateTo('/pipeline');
+    }
+
+    /* --- CSV PARSER & IMPORTER --- */
+    function parseCSVText(text) {
+      const rows = [];
+      let cur = '';
+      let row = [];
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (ch === '"') {
+          if (inQuotes && next === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          row.push(cur.trim());
+          cur = '';
+        } else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(cur.trim());
+          if (row.some((cell) => cell !== '')) rows.push(row);
+          row = [];
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur.length > 0 || row.length > 0) {
+        row.push(cur.trim());
+        if (row.some((cell) => cell !== '')) rows.push(row);
+      }
+      if (rows.length < 2) return [];
+      const headers = rows[0].map((h) => h.toLowerCase().trim());
+      return rows.slice(1).map((r) => {
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = r[idx] ?? ''; });
+        return obj;
+      });
+    }
+
+    function handleCSVFileSelected(event) {
+      const file = event.target.files?.[0];
+      const statusEl = document.getElementById('csvStatus');
+      const previewWrap = document.getElementById('csvPreviewWrap');
+      const importBtn = document.getElementById('importCsvBtn');
+
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        parsedCSVRows = parseCSVText(String(e.target?.result || ''));
+        if (!parsedCSVRows.length) {
+          statusEl.textContent = 'Could not read any data rows from that CSV.';
+          importBtn.disabled = true;
+          previewWrap.classList.add('hidden');
+          return;
+        }
+        importBtn.disabled = false;
+        statusEl.textContent = `Loaded ${parsedCSVRows.length} rows from "${file.name}". Ready to import.`;
+
+        const sample = parsedCSVRows.slice(0, 5);
+        const cols = Object.keys(sample[0]).slice(0, 6);
+        previewWrap.innerHTML = `
+          <table class="preview-tbl">
+            <thead><tr>${cols.map((c) => `<th>${escapeHtml(c)}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${sample.map((r) => `<tr>${cols.map((c) => `<td>${escapeHtml(r[c])}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        `;
+        previewWrap.classList.remove('hidden');
+      };
+      reader.readAsText(file);
+    }
+
+    function mapCSVRowToLead(row, defaultStage) {
+      const street = row.property_address || row.address || row.street_address || row.asset_description || '';
+      const city = row.property_city || row.city || '';
+      const state = row.property_state || row.state || 'NC';
+      const zip = row.property_zip || row.zip || '';
+      const fullAddress = [street, city, state, zip].filter(Boolean).join(', ') || 'Imported Property';
+
+      const owner = row.full_owner_name || row.owner_name || row.owner || row.taxpayer_name_1 || '';
+      const phone = row.phone_1 || row.phone || row.owner_phone || '';
+      const parcel = row.parcel_number || row.parcel || '';
+      const taxBal = Number(String(row.balance_due || row.tax_balance || '').replace(/[^0-9.-]/g, '')) || 0;
+      const assessed = Number(String(row.assessed_value || row.arv_estimate || row.estimated_arv || '').replace(/[^0-9.-]/g, '')) || 0;
+      const scoreRaw = Number(row.dealscout_priority_score || row.motivation_score);
+      const score = !Number.isNaN(scoreRaw) && scoreRaw > 0
+        ? Math.min(100, Math.round(scoreRaw))
+        : Math.min(100, 40 + (taxBal >= 2500 ? 25 : taxBal >= 1000 ? 15 : 5));
+
+      const tags = ['CSV Import'];
+      if (row.occupancy_flag && String(row.occupancy_flag).toLowerCase().includes('absentee')) tags.push('Absentee Owner');
+      if (row.entity_category) tags.push(String(row.entity_category));
+
+      const noteParts = [];
+      if (owner) noteParts.push(`Owner: ${owner}`);
+      if (phone) noteParts.push(`Phone: ${phone}`);
+      if (parcel) noteParts.push(`Parcel: ${parcel}`);
+      if (taxBal > 0) noteParts.push(`Tax Due: $${taxBal.toLocaleString()}`);
+      if (row.mailing_address_1) {
+        noteParts.push(`Mail: ${row.mailing_address_1}, ${row.mailing_city || ''} ${row.mailing_state || ''}`.trim());
+      }
+      if (row.call_notes) noteParts.push(row.call_notes);
+
+      const arvEst = assessed > 0 ? Math.round(assessed * 1.15) : null;
+      const maoEst = arvEst ? Math.max(0, Math.round(arvEst * 0.7 - 8000)) : null;
+
+      const leadObj = {
+        address: fullAddress,
+        tags,
+        notes: noteParts.join(' | ') || 'Imported from CSV',
+        estimated_arv: arvEst,
+        max_offer: maoEst,
+        motivation_score: score,
+        status: defaultStage || 'New'
+      };
+      if (currentUser?.id) leadObj.user_id = currentUser.id;
+      return leadObj;
+    }
+
+    async function importParsedCSV() {
+      if (!parsedCSVRows.length) return;
+      const limitVal = document.getElementById('csvImportLimit').value;
+      const defaultStage = document.getElementById('csvDefaultStage').value;
+      const statusEl = document.getElementById('csvStatus');
+      const btn = document.getElementById('importCsvBtn');
+
+      const sliced = limitVal === 'ALL' ? parsedCSVRows : parsedCSVRows.slice(0, Number(limitVal));
+      const payloads = sliced.map((r) => mapCSVRowToLead(r, defaultStage));
+
+      btn.disabled = true;
+      statusEl.textContent = `Importing ${payloads.length} leads...`;
+
+      const { data, error } = await sb.from('leads').insert(payloads).select();
+      btn.disabled = false;
+
+      if (error) {
+        statusEl.textContent = `❌ Import error: ${error.message}`;
+        return;
+      }
+
+      const inserted = data || payloads;
+      cachedLeads = [...inserted, ...cachedLeads];
+      updateDashboardStats();
+      renderCircleChart();
+      applyFiltersAndRender();
+      statusEl.textContent = `✅ Imported ${inserted.length} leads into DealScout Cloud!`;
+    }
+
+    /* --- MAP & FILTERABLE SIDEBAR (REFERENCE 2) --- */
+    function initMapIfNeeded() {
+      if (leafletMap || !document.getElementById('leadsMap') || typeof L === 'undefined') return;
+      leafletMap = L.map('leadsMap', { zoomControl: true }).setView([35.6707, -80.4742], 10);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        maxZoom: 19
+      }).addTo(leafletMap);
+      mapMarkersLayer = L.layerGroup().addTo(leafletMap);
+    }
+
+    function toggleMapSection() {
+      const sec = document.getElementById('mapSection');
+      sec.classList.toggle('hidden');
+      if (!sec.classList.contains('hidden')) {
+        initMapIfNeeded();
+        setTimeout(() => leafletMap && leafletMap.invalidateSize(), 100);
+      }
+    }
+
+    async function geocodeAddress(address) {
+      const key = address.trim().toLowerCase();
+      if (!key) return null;
+      if (geocodeCache[key]) return geocodeCache[key];
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address)}`;
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        const json = await res.json();
+        if (Array.isArray(json) && json.length > 0) {
+          const coords = { lat: Number(json[0].lat), lon: Number(json[0].lon) };
+          geocodeCache[key] = coords;
+          localStorage.setItem('dsc_geocode_cache_v1', JSON.stringify(geocodeCache));
+          return coords;
+        }
+      } catch (_e) {}
+      return null;
+    }
+
+    async function geocodeFilteredLeads() {
+      initMapIfNeeded();
+      if (!leafletMap || !mapMarkersLayer) return;
+      mapMarkersLayer.clearLayers();
+      const mapStatus = document.getElementById('mapStatus');
+      const sidebar = document.getElementById('mapSidebarList');
+
+      const targets = filteredLeads.slice(0, 25);
+      mapStatus.textContent = `Plotting up to ${targets.length} filtered addresses on map...`;
+
+      const bounds = [];
+      let plotted = 0;
+
+      for (let i = 0; i < targets.length; i++) {
+        const lead = targets[i];
+        let coords = null;
+        if (lead.lat && lead.lon) {
+          coords = { lat: Number(lead.lat), lon: Number(lead.lon) };
+        } else {
+          coords = await geocodeAddress(lead.address);
+          if (!geocodeCache[String(lead.address || '').trim().toLowerCase()]) {
+            await new Promise((r) => setTimeout(r, 350));
+          }
+        }
+        if (coords && !Number.isNaN(coords.lat) && !Number.isNaN(coords.lon)) {
+          plotted++;
+          bounds.push([coords.lat, coords.lon]);
+          const score = Number(lead.motivation_score) || 0;
+          const pinColor = score >= 70 ? '#ef4444' : score >= 45 ? '#f59e0b' : '#d4f833';
+          const marker = L.circleMarker([coords.lat, coords.lon], {
+            radius: 8,
+            fillColor: pinColor,
+            color: '#0c0d0f',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.92
+          }).addTo(mapMarkersLayer);
+
+          marker.bindPopup(`
+            <div style="color:#0c0d0f; font-size:12px; min-width:160px;">
+              <strong>${escapeHtml(lead.address)}</strong><br/>
+              Stage: ${escapeHtml(lead.status || 'New')} • Score: ${score}<br/>
+              MAO: ${escapeHtml(formatMoney(lead.max_offer))}
+            </div>
+          `);
+
+          const rowEl = sidebar.querySelector(`[data-lead-id="${CSS.escape(String(lead.id))}"]`);
+          if (rowEl) {
+            rowEl.onclick = () => {
+              leafletMap.setView([coords.lat, coords.lon], 15);
+              marker.openPopup();
+            };
+          }
+        }
+      }
+
+      if (bounds.length > 0) {
+        leafletMap.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+      }
+      mapStatus.textContent = `Pinned ${plotted} of ${targets.length} filtered leads on map.`;
+    }
+
+    /* --- MOTIVATION, AUTH & LEAD CRUD --- */
     function computeMotivationScore(tags, notes) {
       let score = 20;
       document.querySelectorAll('#tagsGroup input:checked').forEach((cb) => {
@@ -718,14 +1332,14 @@
     }
 
     function formatMoney(val) {
-      if (val == null || Number.isNaN(Number(val))) return '—';
+      if (val == null || val === '' || Number.isNaN(Number(val))) return '—';
       return `$${Number(val).toLocaleString()}`;
     }
 
     async function initAuth() {
       const { data: { session } } = await sb.auth.getSession();
       toggleViews(session);
-      sb.auth.onAuthStateChange((_event, session) => toggleViews(session));
+      sb.auth.onAuthStateChange((_event, sess) => toggleViews(sess));
     }
 
     function toggleViews(session) {
@@ -737,6 +1351,7 @@
         fetchLeads();
       } else {
         cachedLeads = [];
+        filteredLeads = [];
         updateDashboardStats();
       }
       handleRoute();
@@ -770,8 +1385,46 @@
       if (!error) {
         cachedLeads = data || [];
         updateDashboardStats();
-        renderLeads();
+        renderCircleChart();
+        applyFiltersAndRender();
       }
+    }
+
+    function updateDashboardStats() {
+      const total = cachedLeads.length;
+      const hot = cachedLeads.filter((l) => (Number(l.motivation_score) || 0) >= 70).length;
+      const active = cachedLeads.filter((l) => (l.status || 'New') !== 'Dead').length;
+      const maoSum = cachedLeads
+        .filter((l) => (l.status || 'New') !== 'Dead')
+        .reduce((acc, l) => acc + (Number(l.max_offer) || 0), 0);
+      const avg = total > 0
+        ? Math.round(cachedLeads.reduce((acc, l) => acc + (Number(l.motivation_score) || 0), 0) / total)
+        : 0;
+
+      document.getElementById('leadCount').textContent = `${total} ${total === 1 ? 'Lead' : 'Leads'}`;
+      document.getElementById('hotCount').textContent = hot;
+      document.getElementById('pipelineMAO').textContent = `$${maoSum.toLocaleString()}`;
+      document.getElementById('activeCount').textContent = active;
+      document.getElementById('avgScore').textContent = avg;
+
+      const topEl = document.getElementById('dashboardTopLeads');
+      if (!topEl) return;
+      const top3 = [...cachedLeads]
+        .sort((a, b) => (Number(b.motivation_score) || 0) - (Number(a.motivation_score) || 0))
+        .slice(0, 3);
+      if (!top3.length) {
+        topEl.innerHTML = 'No leads yet. Import a CSV or drop a lead under Scout/CSV.';
+        return;
+      }
+      topEl.innerHTML = top3.map((l) => `
+        <div class="summary-row">
+          <div>
+            <strong style="color:var(--text);">${escapeHtml(l.address)}</strong>
+            <div class="sub">${escapeHtml(l.status || 'New')} • Score ${Number(l.motivation_score) || 0}</div>
+          </div>
+          <span class="mao-highlight">${formatMoney(l.max_offer)}</span>
+        </div>
+      `).join('');
     }
 
     async function resolveCoordinates(manualAddr) {
@@ -805,206 +1458,209 @@
       const btn = document.getElementById('gpsBtn');
       const status = document.getElementById('status');
       const manualAddr = document.getElementById('manualAddress').value.trim();
-
-      btn.disabled = true;
-      status.textContent = manualAddr ? 'Saving lead...' : 'Locking GPS...';
-
-      const geo = await resolveCoordinates(manualAddr);
-      const tags = Array.from(document.querySelectorAll('#tagsGroup input:checked')).map((cb) => cb.value);
-      const notes = document.getElementById('notes').value.trim();
       const ownerName = document.getElementById('ownerName').value.trim();
       const ownerPhone = document.getElementById('ownerPhone').value.trim();
       const arv = Number(document.getElementById('arvInput').value) || null;
-      const mao = calculateMAO();
-      const motivationScore = computeMotivationScore(tags, notes);
+      const repairs = Number(document.getElementById('repairsInput').value) || 0;
+      const fee = Number(document.getElementById('feeInput').value) || 8000;
+      const rawNotes = document.getElementById('notes').value.trim();
 
-      const { data, error } = await sb
-        .from('leads')
-        .insert([{
-          address: geo.address,
-          lat: geo.lat,
-          lon: geo.lon,
-          tags,
-          notes,
-          owner_name: ownerName,
-          owner_phone: ownerPhone,
-          estimated_arv: arv,
-          max_offer: mao,
-          motivation_score: motivationScore,
-          status: 'New'
-        }])
-        .select();
+      btn.disabled = true;
+      status.textContent = manualAddr ? 'Saving property lead...' : 'Getting GPS coordinates...';
+
+      const geo = manualAddr
+        ? { lat: null, lon: null, address: manualAddr }
+        : await resolveCoordinates('');
+
+      const selectedTags = Array.from(document.querySelectorAll('#tagsGroup input:checked')).map((cb) => cb.value);
+      const score = computeMotivationScore(selectedTags, `${rawNotes} ${selectedTags.join(' ')}`);
+      const mao = arv ? Math.max(0, Math.round(arv * 0.7 - repairs - fee)) : null;
+
+      const noteParts = [];
+      if (ownerName) noteParts.push(`Owner: ${ownerName}`);
+      if (ownerPhone) noteParts.push(`Phone: ${ownerPhone}`);
+      if (repairs > 0) noteParts.push(`Repairs: $${repairs.toLocaleString()}`);
+      if (rawNotes) noteParts.push(rawNotes);
+
+      const payload = {
+        address: geo.address,
+        tags: selectedTags,
+        notes: noteParts.join(' | '),
+        estimated_arv: arv,
+        max_offer: mao,
+        motivation_score: score,
+        status: 'New'
+      };
+      if (currentUser?.id) payload.user_id = currentUser.id;
+
+      const { data, error } = await sb.from('leads').insert([payload]).select();
+      btn.disabled = false;
 
       if (error) {
         status.textContent = `❌ ${error.message}`;
-      } else {
-        cachedLeads = [...(data || []), ...cachedLeads];
-        updateDashboardStats();
-        renderLeads();
-        status.textContent = `✅ Saved: ${geo.address}`;
-        document.getElementById('manualAddress').value = '';
-        document.getElementById('notes').value = '';
-        document.getElementById('ownerName').value = '';
-        document.getElementById('ownerPhone').value = '';
-        document.getElementById('arvInput').value = '';
-        document.getElementById('repairsInput').value = '';
-        updateCaptureMAO();
-        document.querySelectorAll('#tagsGroup input:checked').forEach((cb) => { cb.checked = false; });
+        return;
       }
-      btn.disabled = false;
+
+      const created = data?.[0] || payload;
+      if (geo.lat && geo.lon) {
+        geocodeCache[geo.address.trim().toLowerCase()] = { lat: geo.lat, lon: geo.lon };
+        localStorage.setItem('dsc_geocode_cache_v1', JSON.stringify(geocodeCache));
+      }
+
+      cachedLeads = [created, ...cachedLeads];
+      document.getElementById('manualAddress').value = '';
+      document.getElementById('ownerName').value = '';
+      document.getElementById('ownerPhone').value = '';
+      document.getElementById('arvInput').value = '';
+      document.getElementById('repairsInput').value = '';
+      document.getElementById('notes').value = '';
+      document.querySelectorAll('#tagsGroup input:checked').forEach((cb) => { cb.checked = false; });
+      updateCaptureMAO();
+      updateDashboardStats();
+      renderCircleChart();
+      applyFiltersAndRender();
+      status.textContent = `✅ Saved ${geo.address} (Score ${score})`;
+    }
+
+    function syncStagePillUI() {
+      document.querySelectorAll('#stagePills .pill-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.stage === activeStage);
+      });
     }
 
     function selectStageFilter(stage) {
       activeStage = stage;
-      document.querySelectorAll('#stagePills .pill-tab').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.stage === stage);
+      syncStagePillUI();
+      applyFiltersAndRender();
+    }
+
+    function applyFiltersAndRender() {
+      const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      const scoreMode = document.getElementById('scoreFilter')?.value || 'ALL';
+
+      filteredLeads = cachedLeads.filter((l) => {
+        const st = l.status || 'New';
+        if (activeStage !== 'ALL' && st !== activeStage) return false;
+        const sc = Number(l.motivation_score) || 0;
+        if (scoreMode === 'HOT' && sc < 70) return false;
+        if (scoreMode === 'WARM' && (sc < 45 || sc >= 70)) return false;
+        if (scoreMode === 'COOL' && sc >= 45) return false;
+        if (q) {
+          const hay = `${l.address || ''} ${l.notes || ''} ${(l.tags || []).join(' ')} ${st}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
       });
+
+      renderMapSidebar();
       renderLeads();
     }
 
-    async function updateLeadStatus(id, newStatus) {
-      const { error } = await sb.from('leads').update({ status: newStatus }).eq('id', id);
+    function renderMapSidebar() {
+      const sidebar = document.getElementById('mapSidebarList');
+      if (!sidebar) return;
+      if (!filteredLeads.length) {
+        sidebar.innerHTML = `<div class="lead-meta" style="margin:0;">No matching leads.</div>`;
+        return;
+      }
+      sidebar.innerHTML = filteredLeads.slice(0, 25).map((l) => {
+        const sc = Number(l.motivation_score) || 0;
+        return `
+          <div class="map-list-item" data-lead-id="${escapeHtml(String(l.id))}">
+            <div class="map-list-addr">${escapeHtml(l.address)}</div>
+            <div class="map-list-meta">${escapeHtml(l.status || 'New')} • Score ${sc} • MAO ${formatMoney(l.max_offer)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderLeads() {
+      const container = document.getElementById('leadsList');
+      if (!container) return;
+      if (!filteredLeads.length) {
+        container.innerHTML = `<div class="card"><div class="lead-meta" style="margin:0;">No leads match your current filter.</div></div>`;
+        return;
+      }
+
+      container.innerHTML = filteredLeads.map((l) => {
+        const score = Number(l.motivation_score) || 0;
+        const pillClass = score >= 70 ? 'pill-hot' : score >= 45 ? 'pill-warm' : 'pill-cool';
+        const pillText = score >= 70 ? `🔥 Hot ${score}` : score >= 45 ? `⚡ Warm ${score}` : `❄️ ${score}`;
+        const tags = Array.isArray(l.tags) ? l.tags : [];
+        const stageVal = l.status || 'New';
+        const mapsQuery = encodeURIComponent(l.address || '');
+
+        return `
+          <div class="lead-item">
+            <div class="lead-top">
+              <div class="lead-address">${escapeHtml(l.address)}</div>
+              <span class="pill ${pillClass}">${pillText}</span>
+            </div>
+            ${tags.length ? `<div class="lead-tags">${tags.map((t) => `#${escapeHtml(t)}`).join('  ')}</div>` : ''}
+            <div class="lead-uw">
+              <span><strong>ARV:</strong> ${formatMoney(l.estimated_arv)}</span>
+              <span><strong>MAO:</strong> <span style="color:var(--accent); font-weight:800;">${formatMoney(l.max_offer)}</span></span>
+              <span><strong>Stage:</strong> ${escapeHtml(stageVal)}</span>
+            </div>
+            ${l.notes ? `<div class="lead-meta">${escapeHtml(l.notes)}</div>` : ''}
+            <div class="lead-footer">
+              <div class="lead-links">
+                <a href="https://maps.google.com/?q=${mapsQuery}" target="_blank" rel="noopener">Maps</a>
+                <button class="calc-link-btn" onclick="loadLeadIntoCalculator('${escapeHtml(String(l.id))}')">APR Calc</button>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <select class="mini-select" onchange="updateLeadStage('${escapeHtml(String(l.id))}', this.value)">
+                  ${STAGES.map((st) => `<option value="${st}" ${stageVal === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+                <button class="del-btn" onclick="deleteLead('${escapeHtml(String(l.id))}')">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function updateLeadStage(id, newStage) {
+      const { error } = await sb.from('leads').update({ status: newStage }).eq('id', id);
       if (!error) {
-        cachedLeads = cachedLeads.map((l) => (l.id === id ? { ...l, status: newStatus } : l));
+        cachedLeads = cachedLeads.map((l) => (String(l.id) === String(id) ? { ...l, status: newStage } : l));
         updateDashboardStats();
-        renderLeads();
+        renderCircleChart();
+        applyFiltersAndRender();
       }
     }
 
     async function deleteLead(id) {
       const { error } = await sb.from('leads').delete().eq('id', id);
       if (!error) {
-        cachedLeads = cachedLeads.filter((l) => l.id !== id);
+        cachedLeads = cachedLeads.filter((l) => String(l.id) !== String(id));
         updateDashboardStats();
-        renderLeads();
+        renderCircleChart();
+        applyFiltersAndRender();
       }
-    }
-
-    function updateDashboardStats() {
-      const count = cachedLeads.length;
-      document.getElementById('leadCount').textContent = `${count} ${count === 1 ? 'Lead' : 'Leads'}`;
-      document.getElementById('hotCount').textContent = String(cachedLeads.filter((l) => (l.motivation_score || 0) >= 70).length);
-      const totalMAO = cachedLeads.filter((l) => l.status !== 'Dead').reduce((s, l) => s + (Number(l.max_offer) || 0), 0);
-      document.getElementById('pipelineMAO').textContent = `$${totalMAO.toLocaleString()}`;
-      const active = cachedLeads.filter((l) => l.status && l.status !== 'Dead');
-      document.getElementById('activeCount').textContent = String(active.length);
-      const avg = active.length ? Math.round(active.reduce((s, l) => s + (Number(l.motivation_score) || 20), 0) / active.length) : 0;
-      document.getElementById('avgScore').textContent = String(avg);
-
-      const topContainer = document.getElementById('dashboardTopLeads');
-      const top = active.slice(0, 3);
-      topContainer.innerHTML = top.length
-        ? top.map((l) => `<div class="summary-row"><span>${l.address}</span><strong style="color:var(--accent);">${formatMoney(l.max_offer)}</strong></div>`).join('')
-        : 'No leads yet — tap + Drop Lead below.';
-    }
-
-    function renderLeads() {
-      const list = document.getElementById('leadsList');
-      const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
-
-      const filtered = cachedLeads.filter((lead) => {
-        const matchesStage = activeStage === 'ALL' || (lead.status || 'New') === activeStage;
-        const haystack = [lead.address, lead.notes, lead.owner_name, lead.owner_phone, ...(Array.isArray(lead.tags) ? lead.tags : [])].join(' ').toLowerCase();
-        return matchesStage && (!query || haystack.includes(query));
-      });
-
-      list.replaceChildren();
-      if (!filtered.length) {
-        const empty = document.createElement('div');
-        empty.className = 'card lead-meta';
-        empty.style.textAlign = 'center';
-        empty.textContent = 'No leads in this stage yet.';
-        list.appendChild(empty);
-        return;
-      }
-
-      const statuses = ['New', 'Skip Traced', 'Contacted', 'Offer Made', 'Under Contract', 'Dead'];
-      filtered.forEach((lead) => {
-        const item = document.createElement('div');
-        item.className = 'lead-item';
-
-        const top = document.createElement('div');
-        top.className = 'lead-top';
-        const addr = document.createElement('div');
-        addr.className = 'lead-address';
-        addr.textContent = lead.address || 'Unknown address';
-
-        const score = Number(lead.motivation_score) || 20;
-        const pill = document.createElement('span');
-        pill.className = `pill ${score >= 70 ? 'pill-hot' : score >= 45 ? 'pill-warm' : 'pill-cool'}`;
-        pill.textContent = `${score} pts`;
-        top.append(addr, pill);
-        item.appendChild(top);
-
-        const meta = document.createElement('div');
-        meta.className = 'lead-meta';
-        meta.textContent = [lead.owner_name, lead.owner_phone].filter(Boolean).join(' • ') || 'No owner contact saved yet';
-        item.appendChild(meta);
-
-        if (Array.isArray(lead.tags) && lead.tags.length) {
-          const tagsEl = document.createElement('div');
-          tagsEl.className = 'lead-tags';
-          tagsEl.textContent = lead.tags.join(' • ');
-          item.appendChild(tagsEl);
-        }
-
-        const uw = document.createElement('div');
-        uw.className = 'lead-uw';
-        uw.innerHTML = `<span>ARV: <strong>${formatMoney(lead.estimated_arv)}</strong></span><span>MAO: <strong style="color:var(--accent);">${formatMoney(lead.max_offer)}</strong></span>`;
-        item.appendChild(uw);
-
-        const footer = document.createElement('div');
-        footer.className = 'lead-footer';
-        const links = document.createElement('div');
-        links.className = 'lead-links';
-        const q = lead.lat != null && lead.lon != null ? `${lead.lat},${lead.lon}` : encodeURIComponent(lead.address || '');
-        links.innerHTML = `<a href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">Maps ↗</a><a href="https://www.truepeoplesearch.com/" target="_blank" rel="noopener">Skip ↗</a>`;
-
-        const calcBtn = document.createElement('button');
-        calcBtn.className = 'calc-link-btn';
-        calcBtn.textContent = 'APR Calc';
-        calcBtn.onclick = () => loadLeadIntoCalculator(lead.id);
-        links.appendChild(calcBtn);
-
-        const controls = document.createElement('div');
-        controls.style.display = 'flex';
-        controls.style.alignItems = 'center';
-        controls.style.gap = '8px';
-
-        const sel = document.createElement('select');
-        sel.className = 'mini-select';
-        statuses.forEach((st) => {
-          const opt = document.createElement('option');
-          opt.value = st;
-          opt.textContent = st;
-          if ((lead.status || 'New') === st) opt.selected = true;
-          sel.appendChild(opt);
-        });
-        sel.onchange = () => updateLeadStatus(lead.id, sel.value);
-
-        const delBtn = document.createElement('button');
-        delBtn.className = 'del-btn';
-        delBtn.textContent = 'Delete';
-        delBtn.onclick = () => deleteLead(lead.id);
-
-        controls.append(sel, delBtn);
-        footer.append(links, controls);
-        item.appendChild(footer);
-        list.appendChild(item);
-      });
     }
 
     function exportCSV() {
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const headers = ['Created At', 'Status', 'Score', 'Address', 'Owner Name', 'Owner Phone', 'Est. ARV', 'MAO', 'Tags', 'Notes'];
-      const rows = cachedLeads.map((l) => [l.created_at, l.status || 'New', l.motivation_score ?? '', l.address, l.owner_name || '', l.owner_phone || '', l.estimated_arv ?? '', l.max_offer ?? '', Array.isArray(l.tags) ? l.tags.join('; ') : '', l.notes || '']);
-      const csv = [headers, ...rows].map((r) => r.map(esc).join(',')).join('\n');
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      link.download = `dealscout-leads-${new Date().toISOString().slice(0, 10)}.csv`;
-      link.click();
+      const rows = filteredLeads.length ? filteredLeads : cachedLeads;
+      if (!rows.length) return;
+      const headers = ['id', 'address', 'status', 'motivation_score', 'estimated_arv', 'max_offer', 'tags', 'notes'];
+      const csvLines = [
+        headers.join(','),
+        ...rows.map((r) => headers.map((h) => {
+          const val = Array.isArray(r[h]) ? r[h].join('; ') : (r[h] ?? '');
+          return `"${String(val).replace(/"/g, '""')}"`;
+        }).join(','))
+      ];
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dealscout_pipeline_export.csv';
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
+    updateCaptureMAO();
     initAuth();
   </script>
 </body>
