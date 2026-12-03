@@ -1225,10 +1225,10 @@
     function initMapIfNeeded() {
       if (leafletMap || !document.getElementById('leadsMap') || typeof L === 'undefined') return;
       leafletMap = L.map('leadsMap', { zoomControl: true }).setView([35.6707, -80.4742], 10);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19
-      }).addTo(leafletMap);
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles &copy; Esri',
+  maxZoom: 19
+}).addTo(leafletMap);
       mapMarkersLayer = L.layerGroup().addTo(leafletMap);
     }
 
