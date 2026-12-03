@@ -226,7 +226,7 @@
     }
     .actions-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 
-    /* Concentric Circle Chart (Reference 1 Style) */
+    /* Concentric Circle Chart */
     .ring-chart-wrap {
       display: grid;
       grid-template-columns: 1fr;
@@ -343,7 +343,7 @@
     }
     table.preview-tbl th { color: var(--accent); background: var(--card); position: sticky; top: 0; }
 
-    /* Split Map + List Layout (Reference 2 Style) */
+    /* Split Map + List Layout */
     .map-split-layout {
       display: grid;
       grid-template-columns: 1fr;
@@ -367,6 +367,10 @@
       border: 1px solid var(--border);
       background: #12151a;
       z-index: 1;
+    }
+    /* Dark-mode CSS filter for standard OpenStreetMap tiles (no API key required) */
+    #leadsMap .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
     }
     .map-list-item {
       background: var(--surface);
@@ -944,7 +948,7 @@
       statusEl.textContent = `✅ Saved ${address} to Pipeline.`;
     }
 
-    /* --- CONCENTRIC CIRCLE CHART (REFERENCE 1) --- */
+    /* --- CONCENTRIC CIRCLE CHART --- */
     function extractTaxDueFromNotes(lead) {
       if (lead.tax_balance != null && !Number.isNaN(Number(lead.tax_balance))) return Number(lead.tax_balance);
       const match = String(lead.notes || '').match(/Tax Due:\s*\$?([\d,]+(?:\.\d+)?)/i);
@@ -991,8 +995,7 @@
         }));
       }
 
-      // Default: Pipeline Stage (top 4 active stages)
-      const stageDefs = ['New', 'Skip Traced', 'Contacted', 'Offer Made'].map((st, i) => {
+      return ['New', 'Skip Traced', 'Contacted', 'Offer Made'].map((st, i) => {
         const count = cachedLeads.filter((l) => (l.status || 'New') === st).length;
         return {
           label: st,
@@ -1003,7 +1006,6 @@
           filterVal: st
         };
       });
-      return stageDefs;
     }
 
     function renderCircleChart() {
@@ -1219,12 +1221,12 @@
       statusEl.textContent = `✅ Imported ${inserted.length} leads into DealScout Cloud!`;
     }
 
-    /* --- MAP & FILTERABLE SIDEBAR (REFERENCE 2) --- */
+    /* --- OPENSTREETMAP DARK-FILTERED MAP & ROWAN COUNTY GEOCODING --- */
     function initMapIfNeeded() {
       if (leafletMap || !document.getElementById('leadsMap') || typeof L === 'undefined') return;
       leafletMap = L.map('leadsMap', { zoomControl: true }).setView([35.6707, -80.4742], 10);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19
       }).addTo(leafletMap);
       mapMarkersLayer = L.layerGroup().addTo(leafletMap);
@@ -1239,12 +1241,24 @@
       }
     }
 
+    function normalizeForRowanGeocode(address) {
+      const trimmed = String(address || '').trim();
+      if (!trimmed) return '';
+      // If address already contains a 2-letter state code or ZIP, use as-is; otherwise append Rowan County, NC
+      if (/,\s*[A-Za-z]{2}\b/.test(trimmed) || /\b\d{5}\b/.test(trimmed)) {
+        return trimmed;
+      }
+      return `${trimmed}, Rowan County, NC`;
+    }
+
     async function geocodeAddress(address) {
-      const key = address.trim().toLowerCase();
+      const query = normalizeForRowanGeocode(address);
+      const key = query.toLowerCase();
       if (!key) return null;
       if (geocodeCache[key]) return geocodeCache[key];
+
       try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address)}`;
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
         const res = await fetch(url, { headers: { Accept: 'application/json' } });
         const json = await res.json();
         if (Array.isArray(json) && json.length > 0) {
@@ -1276,9 +1290,11 @@
         if (lead.lat && lead.lon) {
           coords = { lat: Number(lead.lat), lon: Number(lead.lon) };
         } else {
+          const cacheKey = normalizeForRowanGeocode(lead.address).toLowerCase();
+          const wasCached = Boolean(geocodeCache[cacheKey]);
           coords = await geocodeAddress(lead.address);
-          if (!geocodeCache[String(lead.address || '').trim().toLowerCase()]) {
-            await new Promise((r) => setTimeout(r, 350));
+          if (!wasCached) {
+            await new Promise((r) => setTimeout(r, 400));
           }
         }
         if (coords && !Number.isNaN(coords.lat) && !Number.isNaN(coords.lon)) {
@@ -1503,7 +1519,7 @@
 
       const created = data?.[0] || payload;
       if (geo.lat && geo.lon) {
-        geocodeCache[geo.address.trim().toLowerCase()] = { lat: geo.lat, lon: geo.lon };
+        geocodeCache[normalizeForRowanGeocode(geo.address).toLowerCase()] = { lat: geo.lat, lon: geo.lon };
         localStorage.setItem('dsc_geocode_cache_v1', JSON.stringify(geocodeCache));
       }
 
@@ -1588,7 +1604,7 @@
         const pillText = score >= 70 ? `🔥 Hot ${score}` : score >= 45 ? `⚡ Warm ${score}` : `❄️ ${score}`;
         const tags = Array.isArray(l.tags) ? l.tags : [];
         const stageVal = l.status || 'New';
-        const mapsQuery = encodeURIComponent(l.address || '');
+        const mapsQuery = encodeURIComponent(normalizeForRowanGeocode(l.address || ''));
 
         return `
           <div class="lead-item">
